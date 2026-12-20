@@ -1,4 +1,5 @@
 from pathlib import Path
+import os
 import pandas as pd
 import streamlit as st
 import plotly.express as px
@@ -6,6 +7,8 @@ ROOT=Path(__file__).resolve().parent
 FORECAST=ROOT/"outputs"/"inventory_forecast.csv"
 st.set_page_config(page_title="Demand & Inventory Planner",layout="wide")
 st.title("Demand Forecasting & Inventory Optimization")
+if os.getenv("SYNTHETIC_SMOKE_TEST") == "1":
+    st.warning("Synthetic CI fixture data — this screenshot does not represent real M5 results.")
 if not FORECAST.exists():
     st.warning("Run python download_data.py && python forecast.py first."); st.stop()
 df=pd.read_csv(FORECAST)
