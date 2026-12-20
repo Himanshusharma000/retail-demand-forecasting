@@ -41,10 +41,10 @@ def main():
     naive=np.maximum(0,test.lag_7.to_numpy())
     moving=np.maximum(0,test[["lag_1","lag_7","lag_28"]].mean(axis=1).to_numpy())
     actual=test.units.to_numpy()
-    metrics={"test_rows":int(len(test)),"series_count":int(test.series_id.nunique()),"holdout_start":str(test.date.min().date()),"holdout_end":str(test.date.max().date()),"models":{}}
+    metrics={"evaluation_protocol":"Rolling one-step-ahead holdout: actual prior-day sales are available when predicting each holdout day; this is not a fixed-origin 28-day backtest.","test_rows":int(len(test)),"series_count":int(test.series_id.nunique()),"holdout_start":str(test.date.min().date()),"holdout_end":str(test.date.max().date()),"models":{}}
     for name,p in [("Seasonal naive (lag 7)",naive),("Mean of lags 1,7,28",moving),("HistGradientBoosting",pred)]:
         metrics["models"][name]={"MAE":float(mean_absolute_error(actual,p)),"RMSE":float(np.sqrt(mean_squared_error(actual,p))),"WAPE_percent":wape(actual,p)}
-    metrics["selected_model"]="HistGradientBoosting"
+    metrics["forecast_model"]="HistGradientBoostingRegressor (used for the forward 28-day recursive forecast)"
     (OUT/"forecast_metrics.json").write_text(json.dumps(metrics,indent=2))
     # Refit the selected gradient-boosting model on all available history, then forecast recursively.
     model.fit(d[cols],d.units)
