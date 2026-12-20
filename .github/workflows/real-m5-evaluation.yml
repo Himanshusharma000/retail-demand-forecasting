@@ -1,0 +1,57 @@
+name: Real M5 data evaluation
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  real-m5-evaluation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+      KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Validate Kaggle credentials are configured
+        run: |
+          test -n "$KAGGLE_USERNAME" || (echo "Missing repository secret KAGGLE_USERNAME" && exit 1)
+          test -n "$KAGGLE_KEY" || (echo "Missing repository secret KAGGLE_KEY" && exit 1)
+      - name: Install project and Kaggle CLI
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -r requirements-kaggle.txt
+      - name: Download real M5 competition files
+        run: python download_data.py
+      - name: Run real-data evaluation and 28-day forecast
+        run: python forecast.py
+      - name: Label and validate real-data outputs
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import json
+          p = Path("outputs/forecast_metrics.json")
+          data = json.loads(p.read_text())
+          data["data_source"] = "Kaggle M5 Forecasting - Accuracy competition data"
+          data["evaluation_data_type"] = "REAL_M5_DATA"
+          data["ci_fixture_used"] = False
+          p.write_text(json.dumps(data, indent=2) + "\n")
+          assert data["test_rows"] > 0
+          assert data["series_count"] > 0
+          assert data["models"]
+          print(json.dumps(data, indent=2))
+          PY
+      - name: Upload real M5 evaluation artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: real-m5-evaluation-results
+          path: |
+            outputs/forecast_metrics.json
+            outputs/inventory_forecast.csv
+            outputs/inventory_forecast.db
+          if-no-files-found: error
+          retention-days: 30
