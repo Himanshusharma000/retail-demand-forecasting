@@ -1,0 +1,24 @@
+from pathlib import Path
+import pandas as pd
+import streamlit as st
+import plotly.express as px
+ROOT=Path(__file__).resolve().parent
+FORECAST=ROOT/"outputs"/"inventory_forecast.csv"
+st.set_page_config(page_title="Demand & Inventory Planner",layout="wide")
+st.title("Demand Forecasting & Inventory Optimization")
+if not FORECAST.exists():
+    st.warning("Run python download_data.py && python forecast.py first."); st.stop()
+df=pd.read_csv(FORECAST)
+series=st.selectbox("Product / store series",sorted(df.series_id.unique()))
+g=df[df.series_id==series]
+st.plotly_chart(px.line(g,x="day_ahead",y="forecast_units",markers=True,title="28-day forecast (units)"),use_container_width=True)
+a,b,c=st.columns(3)
+on_hand=a.number_input("Current on-hand units",min_value=0,value=50)
+lead=b.number_input("Supplier lead time (days)",min_value=1,max_value=90,value=7)
+service=c.selectbox("Service-level safety factor",["90%","95%","98%"],index=1)
+z={"90%":1.28,"95%":1.645,"98%":2.054}[service]
+daily=float(g.forecast_units.mean()); sigma=float(g.forecast_units.std(ddof=0))
+lead_demand=daily*lead; safety=z*sigma*(lead**0.5); reorder=lead_demand+safety
+target=daily*28+safety; suggested=max(0,round(target-on_hand))
+x,y=st.columns(2); x.metric("Estimated reorder point",f"{reorder:,.1f} units"); y.metric("Suggested order quantity",f"{suggested:,} units")
+st.caption("Planning estimate only. Lead time, stock-on-hand and service-level assumptions are supplied by the user; validate supplier constraints before ordering.")
