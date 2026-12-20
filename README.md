@@ -137,6 +137,22 @@ The automated GitHub Actions workflow uses a small synthetic M5-shaped fixture t
 
 **Latest successful smoke-test workflow:** [Open GitHub Actions run](https://github.com/Himanshusharma000/retail-demand-forecasting/actions/runs/50578253863)
 
+
+## Run the real M5 evaluation in GitHub Actions
+
+A separate manually triggered workflow is available at [Real M5 data evaluation](https://github.com/Himanshusharma000/retail-demand-forecasting/actions/workflows/real-m5-evaluation.yml). It downloads the competition files, runs the real-data pipeline and uploads the metrics/forecast files as a workflow artifact. It does not commit restricted Kaggle source data to GitHub.
+
+Before running it:
+
+1. Accept the M5 competition rules while signed in to Kaggle: https://www.kaggle.com/competitions/m5-forecasting-accuracy.
+2. In the GitHub repository, open **Settings → Secrets and variables → Actions → New repository secret**.
+3. Add `KAGGLE_USERNAME` with your Kaggle username.
+4. Add `KAGGLE_KEY` with the API key from your Kaggle API credentials.
+5. Open the workflow link above, choose **Run workflow**, and start it on the `main` branch.
+6. When it finishes, open the run and download the `real-m5-evaluation-results` artifact.
+
+Do not paste Kaggle credentials into an issue, README, source file or chat. Keep them in GitHub Actions secrets. The existing synthetic smoke-test workflow remains separate and must not be described as real-data evaluation.
+
 ## Limitations and responsible interpretation
 
 - The automated CI result is based on synthetic fixture data.
