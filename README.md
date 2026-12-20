@@ -16,6 +16,7 @@ Forecasts daily unit sales from the M5 Walmart retail forecasting dataset and co
 3. Run:
 ```bash
 pip install -r requirements.txt
+pip install -r requirements-kaggle.txt  # required only for Kaggle data download
 python download_data.py
 python forecast.py
 streamlit run app.py
