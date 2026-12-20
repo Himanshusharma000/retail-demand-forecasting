@@ -1,43 +1,154 @@
-# Demand Forecasting & Inventory Optimization
+<div align="center">
 
-**Portfolio case study | Forecasting + operations analytics**
+# Retail Demand Forecasting & Inventory Planning
+
+**Time-series modelling with transparent replenishment assumptions**
+
+[![CI](https://github.com/Himanshusharma000/retail-demand-forecasting/actions/workflows/python-quality.yml/badge.svg)](https://github.com/Himanshusharma000/retail-demand-forecasting/actions/workflows/python-quality.yml)
+![Python](https://img.shields.io/badge/Python-3.11%2B-blue)
+![Forecasting](https://img.shields.io/badge/Analytics-Time%20Series-6A5ACD)
+![Streamlit](https://img.shields.io/badge/App-Streamlit-FF4B4B)
+
+[Explore the code](https://github.com/Himanshusharma000/retail-demand-forecasting) · [M5 Kaggle dataset](https://www.kaggle.com/competitions/m5-forecasting-accuracy/data) · [View workflow](https://github.com/Himanshusharma000/retail-demand-forecasting/actions)
+
+</div>
+
+---
+
+## Project overview
+
+Retail demand planning requires more than producing a line on a chart. Forecasts need a time-aware evaluation strategy, meaningful baselines and clear assumptions before they can inform replenishment decisions.
+
+This project uses the Walmart M5 retail sales competition data as its intended real-data source. It compares simple forecasting baselines with a gradient-boosting approach, evaluates predictions chronologically, and translates demand estimates into reorder guidance using inventory and lead-time inputs supplied by the user.
 
 ![Forecasting dashboard](docs/screenshots/dashboard.png)
 
-> The committed screenshot is explicitly labelled as synthetic CI fixture data. It demonstrates the interface only; it is not a result from the real M5 dataset.
+> **Screenshot and CI data notice:** The committed dashboard screenshot and automated smoke test use a synthetic M5-shaped fixture. They demonstrate that the application and pipeline run; they are not results from the real Kaggle M5 dataset. A full real-data run remains pending Kaggle competition-rule acceptance and API credentials.
 
-Forecasts daily unit sales from the M5 Walmart retail forecasting dataset and converts forecasts into transparent replenishment guidance. The project uses time-ordered holdout evaluation, compares seasonal-naive and moving-average baselines with a gradient-boosting model, reports MAE/RMSE/WAPE, and calculates reorder points from a user-entered on-hand inventory, lead time and service level.
+## Business questions
 
-> **Data:** M5 is a historical Kaggle competition dataset covering Walmart product/store sales. It is subject to Kaggle competition rules; download it through Kaggle after accepting those rules. Raw files are not committed because the complete dataset is hundreds of MB.
+- How well do simple seasonal and moving-average baselines perform?
+- Does a feature-based gradient-boosting model improve on those baselines?
+- How large are forecast errors in units and relative terms?
+- How might forecast demand translate into a reorder point under explicit stock and lead-time assumptions?
+- How sensitive are replenishment recommendations to user-entered planning inputs?
 
-## Download
-1. Create/enable a Kaggle API token in your Kaggle account and place `kaggle.json` in the standard Kaggle config directory.
-2. Accept the competition rules: https://www.kaggle.com/competitions/m5-forecasting-accuracy
-3. Run:
+## Workflow and architecture
+
+```mermaid
+flowchart TD
+    A[M5 sales, calendar and price files] --> B[Select product/store series]
+    B --> C[Build time-based features]
+    C --> D[Chronological holdout evaluation]
+    D --> E[Compare baselines and ML model]
+    E --> F[MAE / RMSE / WAPE]
+    E --> G[Recursive 28-day forecast]
+    H[User stock, lead time, service level] --> I[Reorder point calculation]
+    G --> I
+    I --> J[Streamlit planning dashboard]
+```
+
+## Forecasting methodology
+
+The workflow compares:
+
+- **Seasonal naive baseline** — uses recent seasonal demand as a simple benchmark.
+- **Moving-average baseline** — smooths recent demand over a defined historical window.
+- **Gradient boosting** — uses engineered time/calendar/price features to model demand patterns.
+
+### Evaluation design
+
+The holdout is chronological rather than randomly shuffled. The rolling one-step-ahead evaluation uses actual prior-day sales as history when predicting each subsequent holdout day. This is different from a fixed-origin multi-step backtest.
+
+The forward 28-day forecast is recursive: after the first forecast step, later steps use earlier predicted values where future actual sales are unavailable. This distinction matters because recursive forecast error can accumulate over the horizon.
+
+Reported measures:
+
+| Metric | Interpretation |
+|---|---|
+| MAE | Average absolute error in sales units |
+| RMSE | Error measure that penalises larger misses more strongly |
+| WAPE | Absolute error relative to total actual demand |
+
+## Inventory planning assumptions
+
+The project calculates a planning reorder point using expected demand during lead time plus a safety-stock allowance. The dashboard asks the user to supply current stock, supplier lead time and service-level assumptions.
+
+These values are **not supplied by the M5 sales files**. The result is a transparent planning illustration, not a verified Walmart replenishment policy. A production inventory system would also need constraints such as pack sizes, minimum order quantities, supplier calendars, shelf life, stockouts and actual on-hand inventory.
+
+## Technology
+
+- Python and Pandas for data preparation
+- scikit-learn for feature-based forecasting
+- Time-series feature engineering and chronological evaluation
+- SQLite and SQL for storing/querying outputs
+- Streamlit for interactive forecast and inventory exploration
+
+## Run locally
+
+### 1. Prepare Kaggle access
+
+1. Create a Kaggle API token in your Kaggle account.
+2. Accept the M5 competition rules: https://www.kaggle.com/competitions/m5-forecasting-accuracy
+3. Configure the Kaggle API credentials using Kaggle's documented method.
+
+### 2. Install and run
+
 ```bash
+git clone https://github.com/Himanshusharma000/retail-demand-forecasting.git
+cd retail-demand-forecasting
+
+python -m venv .venv
+source .venv/bin/activate
+# Windows: .venv\Scripts\activate
+
 pip install -r requirements.txt
-pip install -r requirements-kaggle.txt  # required only for Kaggle data download
+pip install -r requirements-kaggle.txt
 python download_data.py
 python forecast.py
 streamlit run app.py
 ```
 
-## Required source files
-`sales_train_validation.csv`, `calendar.csv`, and `sell_prices.csv`. Downloaded files remain under `data/raw/`.
+Required source files include:
 
-## Outputs
+- `sales_train_validation.csv`
+- `calendar.csv`
+- `sell_prices.csv`
 
-`outputs/forecast_metrics.json`, `outputs/inventory_forecast.csv`, and `outputs/inventory_forecast.db`. SQL examples are in `sql/analysis.sql`.
+The large raw competition files are downloaded locally and are not committed to the repository.
 
-## Evaluation design
-- Uses chronological train/validation windows; no random shuffling.
-- Compares 7-day seasonal naive, 28-day moving average and gradient boosting.
-- Reports MAE, RMSE and WAPE on the same holdout window.
-- Forecasts are limited to selected product/store series to keep laptop memory requirements reasonable.
-- Reorder point = expected demand during lead time + safety stock. Current on-hand stock is user input, not a supplied M5 field.
+## Generated outputs
+
+- `outputs/forecast_metrics.json` — forecast evaluation metrics.
+- `outputs/inventory_forecast.csv` — forecast and planning output.
+- `outputs/inventory_forecast.db` — SQLite database.
+- `sql/analysis.sql` — example analytical queries.
+
+## Data source and terms
+
+Walmart Recruiting. **M5 Forecasting — Accuracy** competition dataset.  
+https://www.kaggle.com/competitions/m5-forecasting-accuracy/data
+
+Access is subject to Kaggle's competition rules and data terms. The real-data workflow requires the user to accept those rules and configure an API token. Do not redistribute restricted competition files.
 
 ## Verification status
-The GitHub Actions workflow runs a synthetic M5-shaped smoke test and validates forecast files and the SQLite output. A full run on the real Kaggle M5 dataset remains pending Kaggle rule acceptance and API credentials.
 
-## Important caveats
-The M5 data is historical and competition-restricted. Inventory on-hand, supplier lead times and service-level targets are not present in the sales files; the dashboard asks the user to enter these assumptions. The output is a planning illustration, not a verified Walmart inventory policy.
+The automated GitHub Actions workflow uses a small synthetic M5-shaped fixture to validate core pipeline behavior, generated outputs and the dashboard screenshot. This is a smoke test—not a substitute for evaluating on the full competition dataset.
+
+**Latest successful smoke-test workflow:** [Open GitHub Actions run](https://github.com/Himanshusharma000/retail-demand-forecasting/actions/runs/50578253863)
+
+## Limitations and responsible interpretation
+
+- The automated CI result is based on synthetic fixture data.
+- Full real M5 data evaluation has not yet been verified in this repository workflow.
+- The historical M5 competition period is not a current retail demand benchmark.
+- Inventory availability, supplier lead time and service level are user assumptions.
+- Forecast accuracy does not by itself establish financial savings or operational impact.
+
+---
+
+<div align="center">
+
+**Built as a transparent forecasting and operations-analytics portfolio case study.**
+
+</div>
