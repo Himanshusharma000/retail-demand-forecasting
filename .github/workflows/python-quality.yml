@@ -1,15 +1,53 @@
-name: Python quality checks
+name: Forecasting smoke tests
 on:
   push:
   pull_request:
   workflow_dispatch:
 jobs:
-  compile:
+  synthetic-smoke-test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Compile Python files
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Compile source
         run: python -m compileall -q .
+      - name: Generate clearly synthetic M5-shaped fixture
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import numpy as np, pandas as pd
+          raw = Path("data/raw")
+          raw.mkdir(parents=True, exist_ok=True)
+          rng = np.random.default_rng(42)
+          n_series, n_days = 35, 120
+          dates = pd.date_range("2016-01-01", periods=n_days, freq="D")
+          frame = []
+          for i in range(n_series):
+              row = {"id": f"FIXTURE_ITEM_{i}_STORE_CA_1_validation", "item_id": f"FIXTURE_ITEM_{i}", "store_id": "CA_1"}
+              vals = np.maximum(0, np.round(8 + i/4 + 2*np.sin(np.arange(n_days)*2*np.pi/7) + rng.normal(0, 1.2, n_days))).astype(int)
+              row.update({f"d_{j+1}": int(v) for j, v in enumerate(vals)})
+              frame.append(row)
+          pd.DataFrame(frame).to_csv(raw/"sales_train_validation.csv", index=False)
+          pd.DataFrame({"date": dates, "d": [f"d_{i+1}" for i in range(n_days)]}).to_csv(raw/"calendar.csv", index=False)
+          PY
+      - name: Run forecasting pipeline on synthetic fixture
+        run: python forecast.py
+      - name: Validate outputs
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import json, pandas as pd, sqlite3
+          m = json.loads(Path("outputs/forecast_metrics.json").read_text())
+          f = pd.read_csv("outputs/inventory_forecast.csv")
+          assert len(f) == m["series_count"] * 28
+          assert f["forecast_units"].ge(0).all()
+          assert set(["MAE", "RMSE", "WAPE_percent"]).issubset(m["models"]["HistGradientBoosting"])
+          with sqlite3.connect("outputs/inventory_forecast.db") as con:
+              assert con.execute("SELECT COUNT(*) FROM inventory_forecast").fetchone()[0] == len(f)
+          print(json.dumps(m, indent=2))
+          PY
