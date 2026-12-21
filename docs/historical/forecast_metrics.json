@@ -1,0 +1,47 @@
+{
+  "data_source": "UCI Online Retail II (historical UK positive merchandise sales)",
+  "dataset_url": "https://archive.ics.uci.edu/dataset/502/online+retail+ii",
+  "evaluation_data_type": "REAL_UCI_RETAIL_II",
+  "ci_fixture_used": false,
+  "evaluation_protocol": "Fixed-origin 28-day recursive validation and test; SKU selection uses training only; model selected by validation MAE.",
+  "series_count": 30,
+  "test_rows": 840,
+  "holdout_start": "2011-11-11",
+  "holdout_end": "2011-12-08",
+  "validation": {
+    "Seasonal naive": {
+      "MAE": 73.14404761904763,
+      "RMSE": 265.29025209596915,
+      "WAPE_percent": 105.27028184699735
+    },
+    "Moving average": {
+      "MAE": 68.23529302458431,
+      "RMSE": 258.38472787268427,
+      "WAPE_percent": 98.20551039261686
+    },
+    "HistGradientBoosting": {
+      "MAE": 89.59039482103172,
+      "RMSE": 258.8126942169374,
+      "WAPE_percent": 128.9401724486707
+    }
+  },
+  "models": {
+    "Seasonal naive": {
+      "MAE": 81.56904761904762,
+      "RMSE": 222.1359783041524,
+      "WAPE_percent": 119.1658840307489
+    },
+    "Moving average": {
+      "MAE": 81.75293552424063,
+      "RMSE": 170.16096927393923,
+      "WAPE_percent": 119.43452961905132
+    },
+    "HistGradientBoosting": {
+      "MAE": 94.41050139475368,
+      "RMSE": 173.96195890904767,
+      "WAPE_percent": 137.9262255584422
+    }
+  },
+  "forecast_model": "Moving average",
+  "limitations": "Observed sales, not unconstrained demand; zero-filled no-transaction days, no stock availability data."
+}
