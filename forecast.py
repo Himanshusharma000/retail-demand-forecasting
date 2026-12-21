@@ -14,11 +14,12 @@ def main():
     # Sample a deterministic subset of SKUs for local reproducibility and memory safety.
     wide=pd.read_csv(sales_path,nrows=500)
     calendar=pd.read_csv(RAW/"calendar.csv")
-    dcols=[c for c in wide.columns if c.startswith("d_")]
-    # Select the first 30 SKUs with the highest total sales in this reproducible subset.
-    wide=wide.assign(total=wide[dcols].sum(axis=1)).nlargest(30,"total")
+    dcols=sorted((c for c in wide.columns if c.startswith("d_")), key=lambda c: int(c.split('_')[1]))
+    if len(dcols)<84: raise ValueError("At least 84 daily observations are required.")
+    # Select the 30 highest-volume SKUs using only pre-holdout sales.
+    wide=wide.assign(total=wide[dcols[:-28]].sum(axis=1)).nlargest(30,"total")
     rows=[]
-    dates=pd.to_datetime(calendar.date.iloc[:len(dcols)])
+    dates=pd.to_datetime(calendar.set_index('d').loc[dcols,'date']).reset_index(drop=True)
     for _,r in wide.iterrows():
         y=r[dcols].to_numpy(dtype=float)
         for i,val in enumerate(y):
@@ -44,6 +45,9 @@ def main():
     metrics={"evaluation_protocol":"Rolling one-step-ahead holdout: actual prior-day sales are available when predicting each holdout day; this is not a fixed-origin 28-day backtest.","test_rows":int(len(test)),"series_count":int(test.series_id.nunique()),"holdout_start":str(test.date.min().date()),"holdout_end":str(test.date.max().date()),"models":{}}
     for name,p in [("Seasonal naive (lag 7)",naive),("Mean of lags 1,7,28",moving),("HistGradientBoosting",pred)]:
         metrics["models"][name]={"MAE":float(mean_absolute_error(actual,p)),"RMSE":float(np.sqrt(mean_squared_error(actual,p))),"WAPE_percent":wape(actual,p)}
+    synthetic=wide.id.astype(str).str.startswith("FIXTURE_").all()
+    metrics["data_source"]="Synthetic M5-shaped fixture" if synthetic else "M5-shaped input files (verify original source)"
+    metrics["ci_fixture_used"]=bool(synthetic)
     metrics["forecast_model"]="HistGradientBoostingRegressor (used for the forward 28-day recursive forecast)"
     (OUT/"forecast_metrics.json").write_text(json.dumps(metrics,indent=2))
     # Refit the selected gradient-boosting model on all available history, then forecast recursively.
