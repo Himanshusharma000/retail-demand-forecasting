@@ -1,0 +1,89 @@
+name: Public retail forecasting evaluation
+on:
+  push:
+    paths:
+      - forecast_historical.py
+      - test_historical.py
+      - app.py
+      - .github/workflows/public-retail-evaluation.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: public-retail-evaluation
+  cancel-in-progress: true
+jobs:
+  real-retail:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      OMP_NUM_THREADS: "2"
+      OPENBLAS_NUM_THREADS: "2"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt openpyxl
+      - run: python test_historical.py
+      - run: python forecast_historical.py
+      - name: Verify provenance and output dimensions
+        run: |
+          python - <<'PY'
+          import json, pandas as pd
+          m = json.load(open("outputs/forecast_metrics.json"))
+          f = pd.read_csv("outputs/inventory_forecast.csv")
+          assert m["evaluation_data_type"] == "REAL_UCI_RETAIL_II" and not m["ci_fixture_used"]
+          assert m["series_count"] == 30 and m["test_rows"] == 840
+          assert len(f) == 840 and f.forecast_units.ge(0).all()
+          PY
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - name: Capture real-data dashboard
+        run: |
+          mkdir -p docs/historical
+          streamlit run app.py --server.headless true --server.port 8501 > /tmp/streamlit.log 2>&1 &
+          python - <<'PY'
+          import time
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as p:
+              browser = p.chromium.launch()
+              page = browser.new_page(viewport={"width": 1440, "height": 1200})
+              for i in range(30):
+                  try:
+                      page.goto("http://localhost:8501", timeout=5000)
+                      page.get_by_text("UCI Online Retail II (historical UK positive merchandise sales)", exact=True).wait_for(timeout=5000)
+                      page.get_by_text("Estimated reorder point", exact=True).wait_for(timeout=5000)
+                      break
+                  except Exception:
+                      if i == 29:
+                          raise
+                      time.sleep(2)
+              page.screenshot(path="docs/historical/dashboard.png", full_page=True)
+              browser.close()
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-public-retail-evaluation
+          path: |
+            outputs/forecast_metrics.json
+            outputs/inventory_forecast.csv
+            outputs/inventory_forecast.db
+            docs/historical/dashboard.png
+          if-no-files-found: error
+      - name: Publish only derived metrics and genuine screenshot
+        if: github.ref == 'refs/heads/main'
+        run: |
+          mkdir -p /tmp/retail-evidence
+          cp outputs/forecast_metrics.json docs/historical/dashboard.png /tmp/retail-evidence/
+          git fetch origin main
+          git reset --hard origin/main
+          mkdir -p docs/historical
+          cp /tmp/retail-evidence/* docs/historical/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/historical
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish verified public retail forecast evidence"
+            git push
+          fi
