@@ -25,6 +25,21 @@ This project uses the Walmart M5 retail sales competition data as its intended r
 
 > **Screenshot and CI data notice:** The committed dashboard screenshot and automated smoke test use a synthetic M5-shaped fixture. They demonstrate that the application and pipeline run; they are not results from the real Kaggle M5 dataset. A full real-data run remains pending Kaggle competition-rule acceptance and API credentials.
 
+## Credential-free real historical retail evaluation
+
+The original M5 workflow remains available and requires Kaggle access. A separate reproducible path uses **UCI Online Retail II**, the same historical transaction source used in the e-commerce portfolio project but for a different task: SKU-level daily sales forecasting.
+
+```bash
+pip install -r requirements.txt openpyxl
+python test_historical.py
+python forecast_historical.py
+streamlit run app.py
+```
+
+The public-data pipeline aggregates positive UK merchandise sales by product/day, selects the highest-volume 30 SKUs using training history only, and uses disjoint chronological 28-day validation and test blocks. Each model is evaluated recursively from a fixed origin without access to actual holdout sales. The final forward model is chosen by validation MAE, not by test results. The dashboard displays data provenance, evaluation metrics and a planning illustration using holdout RMSE when available.
+
+[Public real retail workflow](https://github.com/Himanshusharma000/retail-demand-forecasting/actions/workflows/public-retail-evaluation.yml) generates and publishes derived metrics and a dashboard screenshot in `docs/historical/` after a successful run. Until then, no real-data scores are claimed. This is not M5 data, and recorded sales are not unconstrained demand. Source: Chen, D. (2012), UCI Online Retail II, [DOI](https://doi.org/10.24432/C5CG6D), CC BY 4.0.
+
 ## Business questions
 
 - How well do simple seasonal and moving-average baselines perform?
@@ -54,7 +69,7 @@ The workflow compares:
 
 - **Seasonal naive baseline** — uses recent seasonal demand as a simple benchmark.
 - **Moving-average baseline** — smooths recent demand over a defined historical window.
-- **Gradient boosting** — uses engineered time/calendar/price features to model demand patterns.
+- **Gradient boosting** — uses engineered lag and calendar features to model demand patterns.
 
 ### Evaluation design
 
@@ -72,7 +87,7 @@ Reported measures:
 
 ## Inventory planning assumptions
 
-The project calculates a planning reorder point using expected demand during lead time plus a safety-stock allowance. The dashboard asks the user to supply current stock, supplier lead time and service-level assumptions.
+The project calculates a planning reorder point using forecast demand during lead time plus a safety-stock allowance. The dashboard asks the user to supply current stock, supplier lead time and service-level assumptions.
 
 These values are **not supplied by the M5 sales files**. The result is a transparent planning illustration, not a verified Walmart replenishment policy. A production inventory system would also need constraints such as pack sizes, minimum order quantities, supplier calendars, shelf life, stockouts and actual on-hand inventory.
 
@@ -156,7 +171,7 @@ Do not paste Kaggle credentials into an issue, README, source file or chat. Keep
 ## Limitations and responsible interpretation
 
 - The automated CI result is based on synthetic fixture data.
-- Full real M5 data evaluation has not yet been verified in this repository workflow.
+- Full real M5 data evaluation has not yet been verified in this repository workflow; the separate public UCI data route has its own run status.
 - The historical M5 competition period is not a current retail demand benchmark.
 - Inventory availability, supplier lead time and service level are user assumptions.
 - Forecast accuracy does not by itself establish financial savings or operational impact.
