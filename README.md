@@ -15,6 +15,12 @@
 
 ---
 
+## Premium portfolio workspace
+
+This repository is part of the three-project analytics suite. The [learning guide](docs/LEARNING_GUIDE.md) provides a verified project walkthrough, business use cases, formulas, technology explanations, interview questions and practice tasks. The shared one-command Mac setup and localhost launcher are available in [the portfolio hub](https://github.com/Himanshusharma000/ecommerce-business-intelligence/tree/main/portfolio).
+
+The published UCI holdout results in [forecast_metrics.json](docs/historical/forecast_metrics.json) cover 30 SKUs and 840 observations. Moving average won validation; its test MAE is 81.75 units, RMSE 170.16 units, WAPE 119.43%. High error is a material limitation. The updated pipeline exports actual and recursive holdout predictions; rerun `python forecast_historical.py` to generate them. The separate M5 route remains unverified on real M5 data.
+
 ## Project overview
 
 Retail demand planning requires more than producing a line on a chart. Forecasts need a time-aware evaluation strategy, meaningful baselines and clear assumptions before they can inform replenishment decisions.
