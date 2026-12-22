@@ -124,6 +124,11 @@ def evaluate(panel, out, *, real_source=False):
     forecasts["holdout_rmse_units"] = forecasts.series_id.map(error_rmse)
     out.mkdir(parents=True, exist_ok=True)
     forecasts.to_csv(out / "inventory_forecast.csv", index=False)
+    observed=test.rename_axis("date").reset_index().melt(id_vars="date",var_name="series_id",value_name="actual")
+    for name, prediction in predictions.items():
+        long=prediction.rename_axis("date").reset_index().melt(id_vars="date",var_name="series_id",value_name=name)
+        observed=observed.merge(long,on=["date","series_id"],validate="one_to_one")
+    observed.to_csv(out / "holdout_predictions.csv",index=False)
     with sqlite3.connect(out / "inventory_forecast.db") as con:
         forecasts.assign(date=forecasts.date.astype(str)).to_sql("inventory_forecast", con, if_exists="replace", index=False)
     (out / "forecast_metrics.json").write_text(json.dumps(metrics, indent=2) + "\n")
